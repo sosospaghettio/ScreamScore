@@ -7,6 +7,7 @@ import ReviewSection from "@/components/ReviewSection";
 import RatingsStateProvider from "@/components/RatingsStateProvider";
 import Header from "@/components/Header";
 import LeaveReviewButton from "@/components/LeaveReviewButton";
+import { getTestMovieById, getTestMovies } from "@/lib/testMovies";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -14,14 +15,27 @@ interface PageProps {
 
 export default async function MoviePage({ params }: PageProps) {
   const { id } = await params;
-  const movie = await getMovie(id);
+  const dbMovie = await getMovie(id);
+  const testMovie = dbMovie ? null : await getTestMovieById(id);
+  const movie = dbMovie ?? testMovie;
 
   if (!movie) {
     notFound();
   }
 
   // Get similar movies by genre (already excludes current movie)
-  const sidebarMovies = await getSimilarMoviesByGenre(movie.genres, movie.id, 10);
+  const sidebarMovies = dbMovie
+    ? await getSimilarMoviesByGenre(movie.genres, movie.id, 10)
+    : (await getTestMovies())
+        .filter((candidate) => candidate.id !== movie.id)
+        .filter((candidate) => {
+          if (!movie.genres || !candidate.genres) return true;
+          const movieGenres = movie.genres.split(",").map((g) => g.trim().toLowerCase());
+          const candidateGenres = candidate.genres.split(",").map((g) => g.trim().toLowerCase());
+          return movieGenres.some((genre) => candidateGenres.includes(genre));
+        })
+        .sort((a, b) => (b.imdbRating || 0) - (a.imdbRating || 0))
+        .slice(0, 10);
   const hasRatings = movie.ratings.length > 0;
 
   return (

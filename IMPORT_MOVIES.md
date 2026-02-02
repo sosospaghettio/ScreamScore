@@ -40,3 +40,17 @@ npx prisma studio
 ```
 
 Or check in Supabase Dashboard → Table Editor.
+
+## Auto-Pull Upcoming Horror (50 by default)
+
+This will fetch upcoming horror releases from TMDB and insert up to 50 new movies.
+
+```bash
+npm run db:upcoming
+```
+
+Override the limit or pages if needed:
+
+```bash
+UPCOMING_LIMIT=75 UPCOMING_MAX_PAGES=12 npm run db:upcoming
+```

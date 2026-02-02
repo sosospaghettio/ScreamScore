@@ -6,17 +6,32 @@ const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 // Image URL helpers
 export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
 
+function resolveLocalOrAbsolutePath(path: string | null): string | null {
+  if (!path) return null;
+  if (path.startsWith("local:")) return path.slice("local:".length);
+  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:")) {
+    return path;
+  }
+  return null;
+}
+
 export function getPosterUrl(path: string | null, size: 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w500'): string | null {
+  const resolved = resolveLocalOrAbsolutePath(path);
+  if (resolved) return resolved;
   if (!path) return null;
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }
 
 export function getBackdropUrl(path: string | null, size: 'w300' | 'w780' | 'w1280' | 'original' = 'w1280'): string | null {
+  const resolved = resolveLocalOrAbsolutePath(path);
+  if (resolved) return resolved;
   if (!path) return null;
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }
 
 export function getProfileUrl(path: string | null, size: 'w45' | 'w185' | 'h632' | 'original' = 'w185'): string | null {
+  const resolved = resolveLocalOrAbsolutePath(path);
+  if (resolved) return resolved;
   if (!path) return null;
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }
@@ -74,6 +89,22 @@ export interface TMDBVideo {
   official: boolean;
 }
 
+export interface TMDBCredits {
+  cast: Array<{
+    id: number;
+    name: string;
+    character: string;
+    profile_path: string | null;
+  }>;
+  crew: Array<{
+    id: number;
+    name: string;
+    job: string;
+    department: string;
+    profile_path: string | null;
+  }>;
+}
+
 export interface TMDBSearchResult {
   page: number;
   results: TMDBMovie[];
@@ -104,6 +135,13 @@ export async function getMovieDetails(tmdbId: number): Promise<TMDBMovie> {
  */
 export async function getMovieVideos(tmdbId: number): Promise<{ results: TMDBVideo[] }> {
   return tmdbFetch<{ results: TMDBVideo[] }>(`/movie/${tmdbId}/videos?language=en-US`);
+}
+
+/**
+ * Get movie credits (cast & crew)
+ */
+export async function getMovieCredits(tmdbId: number): Promise<TMDBCredits> {
+  return tmdbFetch<TMDBCredits>(`/movie/${tmdbId}/credits?language=en-US`);
 }
 
 /**

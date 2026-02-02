@@ -5,7 +5,7 @@ import AmazonProductCarousel from "@/components/AmazonProductCarousel";
 import { amazonProducts } from "@/lib/amazon";
 import Header from "@/components/Header";
 import HomeFilters from "@/components/HomeFilters";
-import { testMovies } from "@/lib/testMovies";
+import { getTestMovies } from "@/lib/testMovies";
 
 interface HomeProps {
   searchParams: Promise<{
@@ -18,13 +18,14 @@ interface HomeProps {
 
 export default async function Home({ searchParams }: HomeProps) {
   const params = await searchParams;
-  let movies = testMovies;
+  const [dbMovies, testMovies] = await Promise.all([getMovies(), getTestMovies()]);
+  let movies = [...dbMovies, ...testMovies];
   
-  console.log(`[Home] Step 1: Fetched ${movies.length} total movies from database`);
+  console.log(`[Home] Step 1: Fetched ${dbMovies.length} database movies + ${testMovies.length} test movies`);
   
-  // Filter out movies without trailers - only show movies with trailers on main page
+  // Filter out movies without trailers (but keep upcoming movies)
   const beforeTrailerFilter = movies.length;
-  movies = movies.filter(m => m.trailerKey);
+  movies = movies.filter(m => m.trailerKey || m.trailerUrl || isUpcoming(m));
   console.log(`[Home] Step 2: After trailer filter: ${movies.length} movies (removed ${beforeTrailerFilter - movies.length} without trailers)`);
   
   // Filter out released movies without IMDB ratings (but keep upcoming movies)
@@ -118,21 +119,19 @@ export default async function Home({ searchParams }: HomeProps) {
   };
   
 
-  // Track displayed movies to prevent duplicates across carousels
-  const displayedMovieIds = new Set<string>();
-  
-  // Helper function to filter out already displayed movies
-  const getUniqueMovies = (movieList: typeof movies, maxCount: number = 20) => {
-    const unique = movieList.filter(m => !displayedMovieIds.has(m.id));
-    unique.slice(0, maxCount).forEach(m => displayedMovieIds.add(m.id));
-    return unique.slice(0, maxCount);
-  };
-
-  // Get unique movies for each carousel (in order of priority)
-  const uniqueUpcoming = getUniqueMovies(upcomingMovies, 20);
-  const uniqueRecent = getUniqueMovies(recentMovies, 20);
-  const uniqueHighestRated = getUniqueMovies(highestRated, 20);
-  const uniqueHorrorClassics = getUniqueMovies(horrorClassics, 20);
+  // Allow repeats across carousels; just cap counts
+  const upcomingSlice = upcomingMovies.slice(0, 50);
+  const recentSlice = recentMovies.slice(0, 50);
+  const highestRatedSlice = highestRated.slice(0, 50);
+  const horrorClassicsSlice = horrorClassics.slice(0, 50);
+  const supernaturalCategory = getMoviesByCategory(
+    "Supernatural & Mystery",
+    ["supernatural", "mystery", "paranormal", "occult"]
+  ).slice(0, 50);
+  const slasherCategory = getMoviesByCategory(
+    "Slashers & Thrillers",
+    ["slasher", "thriller", "serial killer", "giallo"]
+  ).slice(0, 50);
 
   return (
     <div className="min-h-screen relative overflow-hidden">
@@ -197,11 +196,11 @@ export default async function Home({ searchParams }: HomeProps) {
         {/* Movie Carousels */}
         <div className="py-16">
           {/* 1. Upcoming Movies */}
-          {uniqueUpcoming.length > 0 && (
+          {upcomingSlice.length > 0 && (
             <MovieCarousel
               title="Upcoming"
               subtitle="Horror movies coming soon"
-              movies={uniqueUpcoming}
+              movies={upcomingSlice}
               gradientColor="transparent"
             />
           )}
@@ -214,51 +213,51 @@ export default async function Home({ searchParams }: HomeProps) {
           />
 
           {/* 2. Recent Movies */}
-          {uniqueRecent.length > 0 && (
+          {recentSlice.length > 0 && (
             <MovieCarousel
               title="Recent Releases"
               subtitle="Released in the last 6 months"
-              movies={uniqueRecent}
+              movies={recentSlice}
               gradientColor="#DC2626"
             />
           )}
 
           {/* 3. Highest Rated */}
-          {uniqueHighestRated.length > 0 && (
+          {highestRatedSlice.length > 0 && (
             <MovieCarousel
               title="Highest Rated"
               subtitle="Top rated horror films on IMDB"
-              movies={uniqueHighestRated}
+              movies={highestRatedSlice}
               gradientColor="#10B981"
             />
           )}
 
           {/* 4. Horror Classics */}
-          {uniqueHorrorClassics.length > 0 && (
+          {horrorClassicsSlice.length > 0 && (
             <MovieCarousel
               title="Horror Classics"
               subtitle="Timeless scares from before 1990"
-              movies={uniqueHorrorClassics}
+              movies={horrorClassicsSlice}
               gradientColor="#8B5CF6"
             />
           )}
 
            {/* 5. Supernatural & Mystery (test movies) */}
-          {testMovies.filter(m => m.category === "Supernatural & Mystery").length > 0 && (
+          {supernaturalCategory.length > 0 && (
             <MovieCarousel
               title="Supernatural & Mystery"
               subtitle="Ghosts, demons, and the unexplained"
-              movies={testMovies.filter(m => m.category === "Supernatural & Mystery")}
+              movies={supernaturalCategory}
               gradientColor="#3B82F6"
             />
           )}
 
           {/* 6. Slashers & Thrillers (test movies) */}
-          {testMovies.filter(m => m.category === "Slashers & Thrillers").length > 0 && (
+          {slasherCategory.length > 0 && (
             <MovieCarousel
               title="Slashers & Thrillers"
               subtitle="Edge-of-your-seat tension"
-              movies={testMovies.filter(m => m.category === "Slashers & Thrillers")}
+              movies={slasherCategory}
               gradientColor="#EF4444"
             />
           )}

@@ -1,21 +1,103 @@
-// /lib/testMovies.ts
-export const testMovies = [
-  // Supernatural & Mystery
-  { id: "2001", title: "The Conjuring", category: "Supernatural & Mystery", genres: "Horror, Supernatural, Thriller", releaseDate: "2013", poster: "/conjuring.jpg", rating: 9, ratings: [] },
-  { id: "2002", title: "Insidious", category: "Supernatural & Mystery", genres: "Horror, Supernatural, Thriller", releaseDate: "2010", poster: "/insidious.jpg", rating: 8, ratings: [] },
-  { id: "2003", title: "The Autopsy of Jane Doe", category: "Supernatural & Mystery", genres: "Horror, Mystery, Supernatural", releaseDate: "2016", poster: "/autopsy-of-jane-doe.jpg", rating: 8, ratings: [] },
-  { id: "2004", title: "Sinister", category: "Supernatural & Mystery", genres: "Horror, Mystery, Supernatural", releaseDate: "2012", poster: "/sinister.jpg", rating: 8, ratings: [] },
-  { id: "2005", title: "Paranormal Activity", category: "Supernatural & Mystery", genres: "Horror, Supernatural, Thriller", releaseDate: "2007", poster: "/paranormal-activity.jpg", rating: 7, ratings: [] },
-  { id: "2006", title: "Hereditary", category: "Supernatural & Mystery", genres: "Horror, Supernatural, Drama", releaseDate: "2018", poster: "/hereditary.jpg", rating: 9, ratings: [] },
-  { id: "2007", title: "Midsommar", category: "Supernatural & Mystery", genres: "Horror, Drama, Mystery", releaseDate: "2019", poster: "/midsommar.jpg", rating: 8, ratings: [] },
-  { id: "2008", title: "It Follows", category: "Supernatural & Mystery", genres: "Horror, Supernatural, Thriller", releaseDate: "2014", poster: "/it-follows.jpg", rating: 8, ratings: [] },
+import { cache } from "react";
+import type { Rating } from "@prisma/client";
+import type { MovieWithAverages } from "./movies";
+import {
+  getBackdropUrl,
+  getFullMovieData,
+  getMovieCredits,
+  getPosterUrl,
+  getProfileUrl,
+  getYouTubeEmbedUrl,
+} from "./tmdb";
 
-  // Slashers & Thrillers
-  { id: "3001", title: "The Texas Chainsaw Massacre", category: "Slashers & Thrillers", genres: "Horror, Slasher, Thriller", releaseDate: "1974", poster: "/texas-chainsaw-massacre.jpg", rating: 9, ratings: [] },
-  { id: "3002", title: "Halloween", category: "Slashers & Thrillers", genres: "Horror, Slasher, Thriller", releaseDate: "1978", poster: "/halloween.jpg", rating: 9, ratings: [] },
-  { id: "3003", title: "Final Destination", category: "Slashers & Thrillers", genres: "Horror, Thriller, Slasher", releaseDate: "2000", poster: "/final-destination.jpg", rating: 8, ratings: [] },
-  { id: "3004", title: "Saw", category: "Slashers & Thrillers", genres: "Horror, Thriller, Slasher", releaseDate: "2004", poster: "/saw.jpg", rating: 8, ratings: [] },
-  { id: "3005", title: "Friday the 13th", category: "Slashers & Thrillers", genres: "Horror, Slasher, Thriller", releaseDate: "1980", poster: "/friday-13th.jpg", rating: 8, ratings: [] },
-  { id: "3006", title: "A Nightmare on Elm Street", category: "Slashers & Thrillers", genres: "Horror, Slasher, Thriller", releaseDate: "1984", poster: "/nightmare-on-elm-street.jpg", rating: 9, ratings: [] },
-  { id: "3007", title: "Childs Play", category: "Slashers & Thrillers", genres: "Horror, Slasher, Thriller", releaseDate: "1988", poster: "/childs-play.jpg", rating: 8, ratings: [] }
+export type TestMovie = MovieWithAverages & { category: string };
+
+type TestMovieSeed = {
+  tmdbId: number;
+  category: string;
+};
+
+const testMovieSeeds: TestMovieSeed[] = [
+  { tmdbId: 138843, category: "Supernatural & Mystery" }, // The Conjuring (2013)
+  { tmdbId: 49018, category: "Supernatural & Mystery" }, // Insidious (2010)
+  { tmdbId: 397243, category: "Supernatural & Mystery" }, // The Autopsy of Jane Doe (2016)
+  { tmdbId: 82507, category: "Supernatural & Mystery" }, // Sinister (2012)
+  { tmdbId: 23827, category: "Supernatural & Mystery" }, // Paranormal Activity (2007)
+  { tmdbId: 493922, category: "Supernatural & Mystery" }, // Hereditary (2018)
+  { tmdbId: 530385, category: "Supernatural & Mystery" }, // Midsommar (2019)
+  { tmdbId: 270303, category: "Supernatural & Mystery" }, // It Follows (2014)
+  { tmdbId: 13207, category: "Slashers & Thrillers" }, // The Texas Chainsaw Massacre (1974)
+  { tmdbId: 948, category: "Slashers & Thrillers" }, // Halloween (1978)
+  { tmdbId: 9532, category: "Slashers & Thrillers" }, // Final Destination (2000)
+  { tmdbId: 176, category: "Slashers & Thrillers" }, // Saw (2004)
+  { tmdbId: 4488, category: "Slashers & Thrillers" }, // Friday the 13th (1980)
+  { tmdbId: 377, category: "Slashers & Thrillers" }, // A Nightmare on Elm Street (1984)
+  { tmdbId: 10585, category: "Slashers & Thrillers" }, // Child's Play (1988)
 ];
+
+const buildTestMovie = async (seed: TestMovieSeed): Promise<TestMovie | null> => {
+  try {
+    const [details, credits] = await Promise.all([
+      getFullMovieData(seed.tmdbId),
+      getMovieCredits(seed.tmdbId),
+    ]);
+
+    const castPayload = credits.cast.slice(0, 6).map((member) => ({
+      name: member.name,
+      character: member.character,
+      profilePath: member.profile_path,
+    }));
+    const director = credits.crew.find((member) => member.job === "Director")?.name ?? null;
+
+    const createdAt = new Date();
+
+    return {
+      id: `tmdb-${seed.tmdbId}`,
+      createdAt,
+      updatedAt: createdAt,
+      title: details.title,
+      year: details.year,
+      releaseDate: details.releaseDate,
+      description: details.description,
+      tagline: details.tagline ?? null,
+      runtime: details.runtime ?? null,
+      tmdbId: details.tmdbId,
+      imdbId: details.imdbId ?? null,
+      posterPath: details.posterPath,
+      backdropPath: details.backdropPath,
+      trailerKey: details.trailerKey ?? null,
+      genres: details.genres ?? null,
+      director,
+      cast: JSON.stringify(castPayload),
+      tmdbRating: details.tmdbRating ?? null,
+      tmdbVotes: details.tmdbVotes ?? null,
+      imdbRating: details.tmdbRating ?? null,
+      imdbVotes: details.tmdbVotes ?? null,
+      ratings: [] as Rating[],
+      averages: { scream: 0, psychological: 0, suspense: 0, spookScore: 0 },
+      posterUrl: getPosterUrl(details.posterPath),
+      backdropUrl: getBackdropUrl(details.backdropPath),
+      trailerUrl: getYouTubeEmbedUrl(details.trailerKey),
+      parsedCast: castPayload.map((member) => ({
+        ...member,
+        profileUrl: getProfileUrl(member.profilePath ?? null),
+      })),
+      category: seed.category,
+    };
+  } catch (error) {
+    console.error(`[testMovies] Failed to fetch TMDB ${seed.tmdbId}`, error);
+    return null;
+  }
+};
+
+export const getTestMovies = cache(async (): Promise<TestMovie[]> => {
+  const results = await Promise.all(testMovieSeeds.map(buildTestMovie));
+  return results.filter((movie): movie is TestMovie => Boolean(movie));
+});
+
+export const getTestMovieById = cache(async (id: string): Promise<TestMovie | null> => {
+  const tmdbId = id.startsWith("tmdb-") ? Number(id.replace("tmdb-", "")) : Number(id);
+  const seed = testMovieSeeds.find((candidate) => candidate.tmdbId === tmdbId);
+  if (!seed) return null;
+  return buildTestMovie(seed);
+});
